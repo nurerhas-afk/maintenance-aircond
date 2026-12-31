@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintenance Aircond</title>
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:#f2f5f7;color:#222}
+header{background:#0077b6;color:#fff;padding:16px}
+main{max-width:900px;margin:auto;padding:14px}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:14px;box-shadow:0 1px 4px #0002}
+input,select,textarea,button{width:100%;padding:11px;margin:5px 0 10px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box;font-size:16px}
+button{background:#0077b6;color:#fff;border:0;font-weight:bold}
+button.kedua{background:#555}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.status{font-weight:bold}
+.OVERDUE{color:#c00}.DUE{color:#b26a00}.Belum{color:#07833a}
+.sembunyi{display:none}
+label{font-size:14px;font-weight:bold}
+</style>
+</head>
+<body>
+<header><h2>Maintenance Aircond</h2></header>
+<main>
+<div class="card" id="loginBox">
+<label>PIN Admin</label>
+<input type="password" id="pin" inputmode="numeric" placeholder="Masukkan PIN">
+<button onclick="login()">Masuk</button>
+<p id="loginMsg"></p>
+</div>
+
+<div id="app" class="sembunyi">
+<div class="card">
+<h3 id="tajukForm">Tambah Aircond</h3>
+<input type="hidden" id="id">
+<label>Nama Pelanggan</label><input id="nama">
+<div class="grid">
+<div><label>No Telefon</label><input id="telefon" inputmode="tel" placeholder="0123456789"></div>
+<div><label>Alamat</label><input id="alamat"></div>
+<div><label>Brand/Model</label><input id="brand"></div>
+<div><label>HP</label><select id="hp"><option>1.0</option><option>1.5</option><option>2.0</option><option>2.5</option><option>3.0</option></select></div>
+<div><label>Jenis</label><select id="jenis"><option>Wall</option><option>Ceiling Cassette</option><option>Ceiling Exposed</option><option>Floor Standing</option></select></div>
+<div><label>Lokasi Unit</label><input id="lokasi" placeholder="Bilik Utama"></div>
+<div><label>Tarikh Service</label><input type="date" id="tarikh"></div>
+<div><label>Jenis Service</label><select id="jenisService"><option>Normal</option><option>Chemical</option><option>Overhaul</option><option>Repair</option><option>Install</option></select></div>
+<div><label>Gas (psi)</label><input id="gas" inputmode="decimal"></div>
+<div><label>Ampere</label><input id="ampere" inputmode="decimal"></div>
+<div><label>Harga (RM)</label><input id="harga" inputmode="decimal"></div>
+<div><label>Tempoh (Bulan)</label><select id="tempoh"><option>3</option><option selected>6</option><option>12</option></select></div>
+</div>
+<label>Masalah</label><textarea id="masalah"></textarea>
+<label>Tindakan</label><textarea id="tindakan"></textarea>
+<label>Nota</label><textarea id="nota"></textarea>
+<button onclick="simpan()">Simpan</button>
+<button class="kedua" onclick="resetForm()">Batal / Kosongkan</button>
+<p id="msg"></p>
+</div>
+
+<div class="card">
+<h3>Senarai Aircond</h3>
+<input id="cari" placeholder="Cari nama / telefon / brand" oninput="papar()">
+<select id="filter" onchange="papar()">
+<option value="">Semua Status</option><option>OVERDUE</option><option>DUE</option><option>Belum Due</option>
+</select>
+<button onclick="muat()">Refresh Senarai</button>
+<div id="senarai">Memuatkan...</div>
+</div>
+</div>
+</main>
+<script>
+const URL_SCRIPT="https://script.google.com/macros/s/AKfycbxja9cTmb52sw7vcyepBZ8yCVXjSCWi29pEqx76HvlwNdwCzWINm7tb-VFfAYG9INlUwg/exec";
+let PIN="", DATA=[];
+const $=id=>document.getElementById(id);
+async function hantar(obj){
+  const r=await fetch(URL_SCRIPT,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({...obj,pin:PIN})});
+  return r.json();
+}
+async function login(){
+  PIN=$("pin").value;
+  $("loginMsg").textContent="Check PIN...";
+  try{
+    const r=await hantar({action:"list"});
+    if(!r.ok){$("loginMsg").textContent=r.mesej;return;}
+    DATA=r.data;
+    $("loginBox").classList.add("sembunyi");
+    $("app").classList.remove("sembunyi");
+    $("tarikh").value=new Date().toISOString().slice(0,10);
+    papar();
+  }catch(e){$("loginMsg").textContent="Sik dapat sambung. Check internet.";}
+}
+async function muat(){
+  const r=await hantar({action:"list"});
+  if(r.ok){DATA=r.data;papar();}
+}
+function formatTarikh(v){
+  if(!v)return"-";
+  const d=new Date(v);
+  if(isNaN(d))return v;
+  return d.toLocaleDateString("en-GB");
+}
+function papar(){
+  const q=$("cari").value.toLowerCase(), f=$("filter").value;
+  const tapis=DATA.filter(x=>{
+    const teks=(x["Nama Pelanggan"]+" "+x["No Telefon"]+" "+x["Brand/Model"]).toLowerCase();
+    return teks.includes(q)&&(!f||x["Status"]===f);
+  });
+  $("senarai").innerHTML=tapis.length?tapis.map(x=>{
+    const tel=String(x["No Telefon"]).replace(/\D/g,"").replace(/^0/,"60");
+    const wa=`https://wa.me/${tel}?text=${encodeURIComponent("Assalamualaikum "+x["Nama Pelanggan"]+", aircond "+x["Brand/Model"]+" kitak dah sampai masa untuk service. Maok atur tarikh ka?")}`;
+    return `<div class="card">
+    <b>${x["Nama Pelanggan"]}</b> - ${x["Brand/Model"]} ${x["HP"]}HP<br>
+    ${x["Lokasi Unit"]} | ${x["No Telefon"]}<br>
+    Service terakhir: ${formatTarikh(x["Tarikh Service Terakhir"])}<br>
+    Seterusnya: ${formatTarikh(x["Tarikh Service Seterusnya"])}<br>
+    Status: <span class="status ${String(x["Status"]).split(" ")[0]}">${x["Status"]}</span><br><br>
+    <button onclick="edit('${x["ID"]}')">Rekod Service Baru</button>
+    <a href="${wa}" target="_blank"><button class="kedua">WhatsApp Pelanggan</button></a>
+    </div>`;
+  }).join(""):"Sikda data.";
+}
+function edit(id){
+  const x=DATA.find(a=>a["ID"]===id); if(!x)return;
+  $("id").value=x["ID"];$("nama").value=x["Nama Pelanggan"];$("telefon").value=x["No Telefon"];
+  $("alamat").value=x["Alamat"];$("brand").value=x["Brand/Model"];$("hp").value=x["HP"];
+  $("jenis").value=x["Jenis"];$("lokasi").value=x["Lokasi Unit"];
+  $("tarikh").value=new Date().toISOString().slice(0,10);
+  $("jenisService").value="Normal";$("gas").value="";$("ampere").value="";
+  $("masalah").value="";$("tindakan").value="";$("harga").value="";
+  $("tempoh").value=x["Tempoh (Bulan)"]||6;$("nota").value=x["Nota"]||"";
+  $("tajukForm").textContent="Rekod Service Baru - "+x["Nama Pelanggan"];
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function resetForm(){
+  document.querySelectorAll("#app input,#app textarea").forEach(e=>{if(e.id!=="cari")e.value="";});
+  $("tarikh").value=new Date().toISOString().slice(0,10);
+  $("tajukForm").textContent="Tambah Aircond";
+}
+async function simpan(){
+  if(!$("nama").value||!$("tarikh").value){$("msg").textContent="Nama dan tarikh wajib isi.";return;}
+  const [y,m,d]=$("tarikh").value.split("-");
+  const obj={action:$("id").value?"update":"add",id:$("id").value,nama:$("nama").value,telefon:$("telefon").value,alamat:$("alamat").value,brand:$("brand").value,hp:$("hp").value,jenis:$("jenis").value,lokasi:$("lokasi").value,tarikh:`${d}/${m}/${y}`,jenisService:$("jenisService").value,gas:$("gas").value,ampere:$("ampere").value,masalah:$("masalah").value,tindakan:$("tindakan").value,harga:$("harga").value,tempoh:Number($("tempoh").value),nota:$("nota").value};
+  $("msg").textContent="Menyimpan...";
+  const r=await hantar(obj);
+  $("msg").textContent=r.ok?"Berjaya simpan.":(r.mesej||"Gagal simpan.");
+  if(r.ok){resetForm();muat();}
+}
+</script>
+</body>
+</html>
